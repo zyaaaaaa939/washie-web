@@ -25,18 +25,30 @@ class CustomersController extends Controller
         'password.min'      => 'Password minimal harus 6 karakter.',
         'phone.required'    => 'Nomor telepon wajib diisi.',
         'phone.string'      => 'Nomor telepon harus berupa teks.',
-        'phone.max'         => 'Nomor telepon tidak boleh lebih dari 20 karakter.',
+        'phone.max'         => 'Nomor telepon tidak boleh lebih dari 15 karakter.',
         'address.required'  => 'Alamat lengkap wajib diisi.',
     ];
 
     /**
      * Display a listing of the resource.
      */
-    public function index()
+    public function index(Request $request)
     {
-        // Menggunakan paginate dengan Eager Loading 'user' agar tidak terkena masalah N+1 Query
-        // Serta menyelesaikan error "Undefined variable $customers"
-        $customers = Customer::with('user')->latest()->paginate(10);
+        $query = Customer::with(['user', 'transactions']);
+
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where(function ($q) use ($search) {
+                $q->where('phone', 'like', "%{$search}%")
+                  ->orWhere('address', 'like', "%{$search}%")
+                  ->orWhereHas('user', function ($sub) use ($search) {
+                      $sub->where('name', 'like', "%{$search}%")
+                          ->orWhere('email', 'like', "%{$search}%");
+                  });
+            });
+        }
+
+        $customers = $query->latest()->paginate(10)->withQueryString();
 
         return view('admin.customers.index', compact('customers'));
     }
@@ -58,7 +70,7 @@ class CustomersController extends Controller
             'name'     => 'required|string|max:255',
             'email'    => 'required|email|unique:users,email',
             'password' => 'required|string|min:6',
-            'phone'    => 'required|string|max:20',
+            'phone'    => 'required|string|max:15',
             'address'  => 'required|string',
         ], $this->validationMessages);
 
@@ -89,9 +101,15 @@ class CustomersController extends Controller
      */
     public function show(Customer $customer)
     {
-        // Load relasi user untuk kebutuhan tampilan detail data
-        $customer->load('user');
-        return view('admin.customers.show', compact('customer'));
+        $customer->load(['user', 'transactions.service']);
+
+        $stats = [
+            'total_transactions' => $customer->transactions->count(),
+            'total_spent'        => $customer->transactions->where('payment_status', 'paid')->sum('total_price'),
+            'last_status'        => $customer->transactions->sortByDesc('created_at')->first()?->status ?? '-',
+        ];
+
+        return view('admin.customers.show', compact('customer', 'stats'));
     }
 
     /**
@@ -115,7 +133,7 @@ class CustomersController extends Controller
             'name'     => 'required|string|max:255',
             'email'    => 'required|email|unique:users,email,' . $userId,
             'password' => 'nullable|string|min:6', // Diperbolehkan kosong jika tidak ingin ganti sandi
-            'phone'    => 'required|string|max:20',
+            'phone'    => 'required|string|max:15',
             'address'  => 'required|string',
         ], $this->validationMessages);
 

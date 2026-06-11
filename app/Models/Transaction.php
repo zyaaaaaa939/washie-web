@@ -11,11 +11,15 @@ class Transaction extends Model
         'admin_id',
         'customer_id',
         'service_id',
+        'service_unit',
         'total_price',
         'status',
         'payment_method',
         'payment_status',
         'payment_proof',
+        'item_photo',
+        'delivery_type',
+        'delivery_address',
         'paid_at',
     ];
 

@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers\admin;
+namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Service;
@@ -25,10 +25,15 @@ class ServicesController extends Controller
     /**
      * Display a listing of the resource.
      */
-    public function index()
+    public function index(Request $request)
     {
-        // Menggunakan paginate sesuai standar industri & brief
-        $services = Service::latest()->paginate(10);
+        $query = Service::withCount('transactions');
+
+        if ($request->filled('search')) {
+            $query->where('service_name', 'like', '%' . $request->search . '%');
+        }
+
+        $services = $query->latest()->paginate(10)->withQueryString();
 
         return view('admin.services.index', compact('services'));
     }
@@ -63,10 +68,22 @@ class ServicesController extends Controller
     /**
      * Display the specified resource.
      */
-    // Menggunakan Route Model Binding (Clean Code)
     public function show(Service $service)
     {
-        return view('admin.services.show', compact('service'));
+        $service->loadCount('transactions');
+
+        $stats = [
+            'total_transactions' => $service->transactions_count,
+            'total_revenue'      => $service->transactions()->where('payment_status', 'paid')->sum('total_price'),
+        ];
+
+        $recentTransactions = $service->transactions()
+            ->with('customer.user')
+            ->latest()
+            ->limit(10)
+            ->get();
+
+        return view('admin.services.show', compact('service', 'stats', 'recentTransactions'));
     }
 
     /**

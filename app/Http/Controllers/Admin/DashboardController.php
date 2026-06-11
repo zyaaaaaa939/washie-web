@@ -29,7 +29,7 @@ class DashboardController extends Controller
             ->count();
 
         $activeQueue = Transaction::whereNotIn('status', [
-            'diambil'
+            'diambil', 'selesai'
         ])->count();
 
         $totalCustomers = Customer::count();
@@ -131,6 +131,8 @@ class DashboardController extends Controller
             'siap diambil'  => Transaction::where('status', 'siap diambil')->count(),
 
             'diambil'       => Transaction::where('status', 'diambil')->count(),
+
+            'selesai'       => Transaction::where('status', 'selesai')->count(),
         ];
 
 
